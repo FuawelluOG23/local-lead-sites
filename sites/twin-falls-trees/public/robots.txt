@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://twin-falls-trees.netlify.app/sitemap.xml

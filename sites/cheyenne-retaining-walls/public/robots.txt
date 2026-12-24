@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cheyenne-retaining-walls.netlify.app/sitemap.xml
