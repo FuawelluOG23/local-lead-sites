@@ -91,32 +91,55 @@ export default async (req) => {
   const market = MARKETS[siteKey]?.market || siteKey;
   const { score, tier } = scoreLead(d, siteKey);
 
+  const row = {
+    site_key: siteKey,
+    market,
+    score,
+    tier,
+    name: name.slice(0, 120),
+    phone: phone.slice(0, 40),
+    email: String(d.email || "").trim().slice(0, 160) || null,
+    city_zip: String(d.city_zip || "").trim().slice(0, 120) || null,
+    project_type: String(d.project_type || "").trim().slice(0, 120) || null,
+    timeline: String(d.timeline || "").trim().slice(0, 80) || null,
+    details: details.slice(0, 3000),
+    estimate: String(d.estimate || "").trim().slice(0, 500) || null,
+  };
+
+  // Persist every genuine submission (hot/warm/low/spam) to Supabase Postgres.
+  let saved = false;
+  const sbUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const sbKey = process.env.SUPABASE_ANON_KEY || "";
+  if (sbUrl && sbKey) {
+    try {
+      const r = await fetch(sbUrl + "/rest/v1/local_service_leads", {
+        method: "POST",
+        headers: { apikey: sbKey, authorization: "Bearer " + sbKey, "content-type": "application/json", prefer: "return=minimal" },
+        body: JSON.stringify(row),
+      });
+      saved = r.status === 201 || r.status === 200;
+      if (!saved) console.log("supabase insert failed", r.status, (await r.text().catch(() => "")).slice(0, 300));
+    } catch (e) { console.log("supabase insert error", e?.message); }
+  } else {
+    console.log("supabase env not configured");
+  }
+
+  // Optional legacy webhook forwarding for hot/warm leads (only if configured).
   let forwarded = false;
   if (tier === "hot" || tier === "warm") {
     const url = process.env.LEAD_WEBHOOK_URL;
     const secret = process.env.LEAD_WEBHOOK_SECRET;
     if (url && secret) {
-      const payload = {
-        site: siteKey, market, score, tier,
-        name: name.slice(0, 120), phone: phone.slice(0, 40),
-        email: String(d.email || "").trim().slice(0, 160),
-        city_zip: String(d.city_zip || "").trim().slice(0, 120),
-        project_type: String(d.project_type || "").trim().slice(0, 120),
-        timeline: String(d.timeline || "").trim().slice(0, 80),
-        details: details.slice(0, 3000),
-        submitted_at: new Date().toISOString(),
-      };
       try {
-        const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + secret }, body: JSON.stringify(payload) });
+        const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + secret }, body: JSON.stringify({ ...row, site: siteKey, submitted_at: new Date().toISOString() }) });
         forwarded = r.ok;
         if (!r.ok) console.log("webhook status", r.status);
       } catch (e) { console.log("webhook error", e?.message); }
-    } else {
-      console.log("webhook env not configured");
     }
   }
-  console.log(JSON.stringify({ site: siteKey, score, tier, forwarded }));
-  return json(200, { ok: true, tier, message: "Thanks! Your estimate request was received. A local pro will follow up soon." });
+  console.log(JSON.stringify({ site: siteKey, score, tier, saved, forwarded }));
+  if (!saved) return json(502, { ok: false, tier, saved: false, message: "We couldn't save your request. Please try again." });
+  return json(200, { ok: true, tier, saved: true, message: "Thanks! Your estimate request was received. A local pro will follow up soon." });
 };
 
 export const config = { path: "/api/lead" };
