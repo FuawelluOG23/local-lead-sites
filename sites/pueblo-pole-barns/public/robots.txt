@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://pueblo-pole-barns.netlify.app/sitemap.xml
+Sitemap: https://pueblo-pole-barns.onrender.com/sitemap.xml

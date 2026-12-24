@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://abilene-septic.netlify.app/sitemap.xml
+Sitemap: https://abilene-septic.onrender.com/sitemap.xml

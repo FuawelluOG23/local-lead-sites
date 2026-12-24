@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://greeley-well-drilling.netlify.app/sitemap.xml
+Sitemap: https://greeley-well-drilling.onrender.com/sitemap.xml
